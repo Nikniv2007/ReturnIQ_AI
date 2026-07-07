@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  @apply bg-surface-base text-ink-primary antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 15% -10%, rgba(59, 130, 246, 0.06), transparent 60%),
+    radial-gradient(1000px 500px at 100% 0%, rgba(139, 92, 246, 0.05), transparent 55%);
+  background-attachment: fixed;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Thin, premium scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #232d44 transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #232d44;
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #2f3a56;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-surface-border bg-surface-card shadow-card;
+  }
+  .card-raised {
+    @apply rounded-xl border border-surface-border bg-surface-raised shadow-card;
+  }
+  .stat-label {
+    @apply text-[11px] font-medium uppercase tracking-wider text-ink-muted;
+  }
+  .hairline {
+    @apply border-surface-border;
+  }
+  .focus-ring {
+    @apply outline-none ring-2 ring-electric/40 ring-offset-2 ring-offset-surface-base;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Recharts theming tweaks */
+.recharts-cartesian-axis-tick-value {
+  fill: #6b7a96;
+  font-size: 11px;
+}
+.recharts-tooltip-wrapper {
+  outline: none;
+}

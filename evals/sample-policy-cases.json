@@ -1,0 +1,44 @@
+{
+  "task": "policy_simulation",
+  "baseline": {
+    "annualRevenue": 1000000,
+    "averageMargin": 0.45,
+    "annualReturnCost": 120000,
+    "baselineReturnRate": 0.25
+  },
+  "cases": [
+    {
+      "name": "Paid returns with 15% restocking fee (isolates fee lever)",
+      "levers": {
+        "returnWindowDays": 30,
+        "freeReturns": false,
+        "exchangeFirst": false,
+        "restockingFeePercent": 0.15,
+        "categoryExclusions": []
+      },
+      "expect": { "returnRateImpactSign": "negative", "restockingFeeRevenuePositive": true }
+    },
+    {
+      "name": "Free returns, 45-day window",
+      "levers": {
+        "returnWindowDays": 45,
+        "freeReturns": true,
+        "exchangeFirst": false,
+        "restockingFeePercent": 0,
+        "categoryExclusions": []
+      },
+      "expect": { "conversionImpactSign": "positive", "returnRateImpactSign": "positive" }
+    },
+    {
+      "name": "Exchange-first apparel, paid returns (isolates exchange lever)",
+      "levers": {
+        "returnWindowDays": 30,
+        "freeReturns": false,
+        "exchangeFirst": true,
+        "restockingFeePercent": 0,
+        "categoryExclusions": ["Formalwear"]
+      },
+      "expect": { "returnRateImpactSign": "negative" }
+    }
+  ]
+}

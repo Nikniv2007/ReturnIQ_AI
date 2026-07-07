@@ -1,0 +1,59 @@
+{
+  "task": "fraud_risk",
+  "cases": [
+    {
+      "name": "Empty-box claim with chargeback history",
+      "input": {
+        "serialReturnBehavior": true,
+        "refundAmount": 420,
+        "emptyBoxClaim": true,
+        "itemNotReceivedClaim": false,
+        "wardrobingPattern": false,
+        "returnTimingNearDeadline": true,
+        "refundBeforeInspectionRequested": true,
+        "chargebackHistoryCount": 2,
+        "multipleAccountSimilarity": false,
+        "returnToPurchaseRatio": 0.6,
+        "repeatDamagedItemClaims": 0,
+        "deliveryProofMismatch": false
+      },
+      "expectedRiskLevelIn": ["high", "critical"]
+    },
+    {
+      "name": "Not-received claim contradicted by delivery proof",
+      "input": {
+        "serialReturnBehavior": false,
+        "refundAmount": 180,
+        "emptyBoxClaim": false,
+        "itemNotReceivedClaim": true,
+        "wardrobingPattern": false,
+        "returnTimingNearDeadline": false,
+        "refundBeforeInspectionRequested": true,
+        "chargebackHistoryCount": 1,
+        "multipleAccountSimilarity": true,
+        "returnToPurchaseRatio": 0.4,
+        "repeatDamagedItemClaims": 0,
+        "deliveryProofMismatch": true
+      },
+      "expectedRiskLevelIn": ["high", "critical"]
+    },
+    {
+      "name": "Clean low-value change-of-mind return",
+      "input": {
+        "serialReturnBehavior": false,
+        "refundAmount": 48,
+        "emptyBoxClaim": false,
+        "itemNotReceivedClaim": false,
+        "wardrobingPattern": false,
+        "returnTimingNearDeadline": false,
+        "refundBeforeInspectionRequested": false,
+        "chargebackHistoryCount": 0,
+        "multipleAccountSimilarity": false,
+        "returnToPurchaseRatio": 0.05,
+        "repeatDamagedItemClaims": 0,
+        "deliveryProofMismatch": false
+      },
+      "expectedRiskLevelIn": ["low"]
+    }
+  ]
+}

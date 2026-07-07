@@ -1,0 +1,53 @@
+{
+  "task": "product_insight",
+  "cases": [
+    {
+      "name": "Sizing-cluster apparel with weak size guide",
+      "input": {
+        "returnReasonClusterFrequency": 0.62,
+        "reviewSentimentNegativeRate": 0.5,
+        "sizingComplaintRate": 0.45,
+        "colorMismatchRate": 0.05,
+        "descriptionMismatchRate": 0.1,
+        "qualityComplaintRate": 0.05,
+        "imageAccuracyScore": 58,
+        "missingDimensions": false,
+        "missingCompatibility": false,
+        "weakSizeGuide": true
+      },
+      "expectedRiskLevelIn": ["medium", "high", "critical"]
+    },
+    {
+      "name": "Well-optimized accessory page",
+      "input": {
+        "returnReasonClusterFrequency": 0.15,
+        "reviewSentimentNegativeRate": 0.1,
+        "sizingComplaintRate": 0.02,
+        "colorMismatchRate": 0.03,
+        "descriptionMismatchRate": 0.02,
+        "qualityComplaintRate": 0.03,
+        "imageAccuracyScore": 88,
+        "missingDimensions": false,
+        "missingCompatibility": false,
+        "weakSizeGuide": false
+      },
+      "expectedRiskLevelIn": ["low", "medium"]
+    },
+    {
+      "name": "Electronics with description/compatibility gaps",
+      "input": {
+        "returnReasonClusterFrequency": 0.4,
+        "reviewSentimentNegativeRate": 0.4,
+        "sizingComplaintRate": 0.0,
+        "colorMismatchRate": 0.05,
+        "descriptionMismatchRate": 0.35,
+        "qualityComplaintRate": 0.3,
+        "imageAccuracyScore": 65,
+        "missingDimensions": true,
+        "missingCompatibility": true,
+        "weakSizeGuide": false
+      },
+      "expectedRiskLevelIn": ["medium", "high", "critical"]
+    }
+  ]
+}

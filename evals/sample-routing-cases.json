@@ -1,0 +1,47 @@
+{
+  "task": "inventory_routing",
+  "cases": [
+    {
+      "name": "New-condition high-resale item",
+      "input": {
+        "originalSalePrice": 120,
+        "costOfGoods": 45,
+        "conditionGrade": "new",
+        "functional": true,
+        "missingAccessories": false,
+        "resaleValuePercent": 0.75,
+        "liquidationValuePercent": 0.3,
+        "refurbishable": false
+      },
+      "expectedRouteIn": ["restock"]
+    },
+    {
+      "name": "Missing-parts electronics",
+      "input": {
+        "originalSalePrice": 89,
+        "costOfGoods": 21,
+        "conditionGrade": "missing_parts",
+        "functional": false,
+        "missingAccessories": true,
+        "resaleValuePercent": 0.45,
+        "liquidationValuePercent": 0.3,
+        "refurbishable": true
+      },
+      "expectedRouteIn": ["liquidate", "recycle", "dispose"]
+    },
+    {
+      "name": "Unsellable fragile item",
+      "input": {
+        "originalSalePrice": 98,
+        "costOfGoods": 26,
+        "conditionGrade": "unsellable",
+        "functional": false,
+        "missingAccessories": false,
+        "resaleValuePercent": 0.35,
+        "liquidationValuePercent": 0.2,
+        "refurbishable": false
+      },
+      "expectedRouteIn": ["recycle", "dispose", "donate"]
+    }
+  ]
+}

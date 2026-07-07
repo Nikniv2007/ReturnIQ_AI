@@ -1,0 +1,59 @@
+{
+  "task": "return_risk",
+  "cases": [
+    {
+      "name": "High-fit-complexity formalwear, serial returner",
+      "input": {
+        "categoryReturnRate": 0.46,
+        "customerReturnRate": 0.55,
+        "productPageQualityScore": 55,
+        "sizeComplexity": "high",
+        "discountDepth": 0.25,
+        "deliveryDelayDays": 2,
+        "averageReviewRating": 2.5,
+        "variantReturnRate": 0.4,
+        "firstTimeCustomer": false,
+        "orderValue": 320,
+        "seasonalEventTiming": true,
+        "supportTicketCount": 3
+      },
+      "expectedRiskLevelIn": ["high", "critical"]
+    },
+    {
+      "name": "Low-risk accessory, loyal customer",
+      "input": {
+        "categoryReturnRate": 0.06,
+        "customerReturnRate": 0.03,
+        "productPageQualityScore": 88,
+        "sizeComplexity": "none",
+        "discountDepth": 0,
+        "deliveryDelayDays": 0,
+        "averageReviewRating": 4.8,
+        "variantReturnRate": 0.02,
+        "firstTimeCustomer": false,
+        "orderValue": 45,
+        "seasonalEventTiming": false,
+        "supportTicketCount": 0
+      },
+      "expectedRiskLevelIn": ["low"]
+    },
+    {
+      "name": "Mid-risk apparel, new customer",
+      "input": {
+        "categoryReturnRate": 0.28,
+        "customerReturnRate": 0.2,
+        "productPageQualityScore": 68,
+        "sizeComplexity": "medium",
+        "discountDepth": 0.1,
+        "deliveryDelayDays": 1,
+        "averageReviewRating": 3.6,
+        "variantReturnRate": 0.15,
+        "firstTimeCustomer": true,
+        "orderValue": 120,
+        "seasonalEventTiming": false,
+        "supportTicketCount": 1
+      },
+      "expectedRiskLevelIn": ["medium", "high"]
+    }
+  ]
+}
