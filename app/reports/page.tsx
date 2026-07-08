@@ -1,66 +1,137 @@
+"use client";
+
+import * as React from "react";
 import { FileBarChart } from "lucide-react";
-import { ModuleShell } from "@/components/layout/ModuleShell";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { ReturnAdjustedRevenueWaterfall } from "@/components/charts/ReturnAdjustedRevenueWaterfall";
-import { getDemoDataset } from "@/lib/data/demoData";
+import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import { useDataset } from "@/lib/data/store";
+import { ReportHeader } from "@/components/reports/ReportHeader";
+import { ReportMetricGrid } from "@/components/reports/ReportMetricGrid";
+import { ReportActionPlan, ReportNarrativeBlock } from "@/components/reports/ReportActionPlan";
+import { PrintButton, CopyReportButton, ExportButton } from "@/components/reports/ReportActions";
+import { DisclaimerBox } from "@/components/ui/states";
 import {
-  computePortfolioMetrics,
-  buildRevenueWaterfall,
-  buildProductLossRanking,
-} from "@/lib/finance/portfolio";
-import { getCommandBriefing } from "@/lib/ai/actions";
-import { formatCompactCurrency, formatCurrency, formatPercent } from "@/lib/utils/formatters";
+  REPORT_CATALOG,
+  generateReport,
+  reportToText,
+  type ReportType,
+} from "@/lib/reports/generate";
 
 export default function ReportsPage() {
-  const data = getDemoDataset();
-  const m = computePortfolioMetrics(data);
-  const waterfall = buildRevenueWaterfall(m);
-  const losses = buildProductLossRanking(data).slice(0, 5);
-  const briefing = getCommandBriefing(data);
+  const { data } = useDataset();
+  const [active, setActive] = React.useState<ReportType>("cfo_return_loss");
+
+  const report = React.useMemo(() => generateReport(active, data), [active, data]);
+  const reportText = React.useMemo(() => reportToText(report), [report]);
 
   return (
-    <ModuleShell
-      title="Weekly CFO Return Loss Report"
-      description="Board-ready return economics: net retained revenue, erosion drivers, and the SKUs and customers moving the number."
-      icon={FileBarChart}
-      metrics={[
-        { label: "Gross sales", value: formatCompactCurrency(m.totalSales), accent: "electric" },
-        { label: "Net retained", value: formatCompactCurrency(m.netRetainedRevenue), accent: "emerald" },
-        { label: "Return-adj. margin", value: formatPercent(m.returnAdjustedMargin), accent: "amber" },
-        { label: "Fraud exposure", value: formatCompactCurrency(m.fraudExposure), accent: "danger" },
-      ]}
-      capabilities={[
-        { title: "Executive summary", description: "The one number leadership cares about: retained revenue." },
-        { title: "Erosion waterfall", description: "Where gross revenue leaks between sale and settlement." },
-        { title: "Top movers", description: "SKUs and customers driving the loss this period." },
-        { title: "Exportable", description: "CSV/PDF export lands in Part 2 for scheduled distribution." },
-      ]}
-      disclaimer="Illustrative report generated from demo data. Figures are not audited financials."
-    >
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Return-adjusted revenue bridge</CardTitle>
-            <CardDescription>{briefing.payload.headline}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ReturnAdjustedRevenueWaterfall steps={waterfall} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Top return-loss SKUs</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {losses.map((l) => (
-              <div key={l.productId} className="flex items-center justify-between text-sm">
-                <span className="truncate text-ink-secondary">{l.name}</span>
-                <span className="tabular font-semibold text-danger">−{formatCurrency(l.estimatedLoss)}</span>
+    <AppShell>
+      <PageHeader
+        title="Executive Reports"
+        description="Board-ready reverse-logistics and return-economics reports. Print, copy, or export any report."
+        icon={FileBarChart}
+      />
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-[260px_1fr]">
+        {/* Report catalog */}
+        <div className="space-y-1.5">
+          {REPORT_CATALOG.map((r) => {
+            const on = r.type === active;
+            return (
+              <button
+                key={r.type}
+                type="button"
+                onClick={() => setActive(r.type)}
+                className={cn(
+                  "w-full rounded-lg border px-3 py-2.5 text-left transition-colors",
+                  on
+                    ? "border-electric/30 bg-electric/10"
+                    : "border-surface-border bg-surface-card hover:bg-surface-hover",
+                )}
+              >
+                <p className={cn("text-sm font-medium", on ? "text-ink-primary" : "text-ink-secondary")}>
+                  {r.title}
+                </p>
+                <p className="mt-0.5 text-[11px] text-ink-muted">{r.blurb}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Report body */}
+        <Card className="print:border-0 print:shadow-none">
+          <CardContent className="space-y-5 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+              <Badge variant="electric">Deterministic report</Badge>
+              <div className="flex flex-wrap gap-1.5">
+                <CopyReportButton text={reportText} />
+                <ExportButton
+                  fileName={`returniq_${report.type}`}
+                  json={report}
+                  csv={report.table ? { headers: report.table.headers, rows: report.table.rows } : undefined}
+                />
+                <PrintButton />
               </div>
-            ))}
+            </div>
+
+            <ReportHeader
+              title={report.title}
+              company={data.company.name}
+              period={report.period}
+              confidence={report.confidence}
+            />
+
+            <ReportMetricGrid metrics={report.metrics} />
+
+            <div className="space-y-4">
+              {report.narrative.map((n) => (
+                <ReportNarrativeBlock key={n.title} title={n.title} body={n.body} />
+              ))}
+            </div>
+
+            {report.table && (
+              <div>
+                <p className="stat-label mb-2">{report.table.title}</p>
+                <div className="rounded-lg border border-surface-border">
+                  <Table>
+                    <THead>
+                      <TR>
+                        {report.table.headers.map((h) => (
+                          <TH key={h}>{h}</TH>
+                        ))}
+                      </TR>
+                    </THead>
+                    <TBody>
+                      {report.table.rows.map((row, i) => (
+                        <TR key={i}>
+                          {report.table!.headers.map((h) => (
+                            <TD key={h} className="whitespace-nowrap text-xs">
+                              {String(row[h] ?? "—")}
+                            </TD>
+                          ))}
+                        </TR>
+                      ))}
+                    </TBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+
+            <ReportActionPlan actions={report.actions} />
+
+            <div>
+              <p className="stat-label mb-1">Assumptions</p>
+              <p className="text-xs text-ink-muted">{report.assumptions.join(" · ")}</p>
+            </div>
+
+            <DisclaimerBox>{report.disclaimer}</DisclaimerBox>
           </CardContent>
         </Card>
       </div>
-    </ModuleShell>
+    </AppShell>
   );
 }

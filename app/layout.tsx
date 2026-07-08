@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { DatasetProvider } from "@/lib/data/store";
 
 export const metadata: Metadata = {
   title: "ReturnIQ AI — Reverse-Logistics & Return Fraud Profit Engine",
@@ -15,7 +16,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen">
+        <DatasetProvider>{children}</DatasetProvider>
+      </body>
     </html>
   );
 }
