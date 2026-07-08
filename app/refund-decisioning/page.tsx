@@ -17,6 +17,7 @@ import {
   type AIRecommendationView,
 } from "@/components/ai/AIRecommendationPanel";
 import { EditableDraftBox } from "@/components/ai/EditableDraftBox";
+import { Disclaimer } from "@/components/ui/Disclaimer";
 import { useDataset } from "@/lib/data/store";
 import {
   scoreRefundDecision,
@@ -573,6 +574,8 @@ export default function RefundDecisioningPage() {
           <EditableDraftBox title="Internal support note" value={supportNote} rows={8} />
         </div>
       </div>
+
+      <Disclaimer kind="fraud" className="mt-6" />
     </AppShell>
   );
 }

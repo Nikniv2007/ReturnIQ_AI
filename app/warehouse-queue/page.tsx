@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { AIInsightPanel } from "@/components/ai/AIInsightPanel";
+import { buildContextForTask } from "@/lib/ai/actions";
 import { Warehouse, Zap, AlertTriangle, Clock, DollarSign } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -355,6 +357,14 @@ export default function WarehouseQueuePage() {
             </Table>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="mt-6">
+        <AIInsightPanel
+          task="warehouse_queue_summary"
+          title="AI Warehouse Queue Summary"
+          context={buildContextForTask("warehouse_queue_summary", data)}
+        />
       </div>
     </AppShell>
   );

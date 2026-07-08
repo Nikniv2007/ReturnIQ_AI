@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { FileBarChart } from "lucide-react";
+import { AIInsightPanel } from "@/components/ai/AIInsightPanel";
+import { buildContextForTask } from "@/lib/ai/actions";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -131,6 +133,17 @@ export default function ReportsPage() {
             <DisclaimerBox>{report.disclaimer}</DisclaimerBox>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="mt-4">
+        <AIInsightPanel
+          task="executive_report_summary"
+          title="AI Executive Summary"
+          context={buildContextForTask("executive_report_summary", data, {
+            title: report.title,
+            summary: report.narrative[0]?.body,
+          })}
+        />
       </div>
     </AppShell>
   );

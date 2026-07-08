@@ -1,20 +1,136 @@
 /**
- * High-level AI actions the UI calls. Each action assembles deterministic
- * context from the engine, then asks the provider to explain/summarize it.
- * The numbers are always the engine's; the AI only frames them.
+ * The 15 AI use-case actions. Each assembles DETERMINISTIC ground truth from the
+ * engine and hands it to the provider (live or mock) to explain. The engine owns
+ * every number; the AI only frames it.
+ *
+ * `buildContextForTask` is pure and client-safe (used to build the payload a page
+ * POSTs to /api/ai). `runAction` builds context then runs the provider (used
+ * server-side). The dashboard command briefing stays synchronous + deterministic.
  */
 
-import type {
-  ReturnIQDataset,
-  ReturnRequest,
-  Chargeback,
-  Product,
-} from "@/lib/types";
-import { getRecommendation, type AIResult } from "@/lib/ai/provider";
+import type { ReturnIQDataset, RiskLevel } from "@/lib/types";
+import type { AITask } from "@/lib/ai/schemas";
+import { DISCLAIMERS, briefingSchema, type BriefingPayload } from "@/lib/ai/schemas";
+import { runAITask, type AITaskResult } from "@/lib/ai/provider";
 import { mockBriefing, MOCK_UNAVAILABLE_NOTICE } from "@/lib/ai/mockProvider";
-import type { BriefingPayload } from "@/lib/ai/schemas";
-import { scoreFraudRisk, scoreProductPageIssue } from "@/lib/finance/riskScoring";
-import { scoreChargebackDefense } from "@/lib/finance/chargebackScoring";
+import {
+  computePortfolioMetrics,
+  buildProductLossRanking,
+  buildFraudQueue,
+  buildRecoveryQueue,
+} from "@/lib/finance/portfolio";
+import { summarizeCustomerBase } from "@/lib/finance/customerProfitability";
+import { formatCurrency, formatCompactCurrency, formatPercent, humanize } from "@/lib/utils/formatters";
+
+type Ctx = Record<string, unknown>;
+
+/** Portfolio-derived contexts (self-sufficient from the dataset). */
+function portfolioBriefingContext(data: ReturnIQDataset): Ctx {
+  const m = computePortfolioMetrics(data);
+  const losses = buildProductLossRanking(data);
+  const retention = m.totalSales > 0 ? m.netRetainedRevenue / m.totalSales : 0;
+  return {
+    title: "Return Command Briefing",
+    riskLevel: (retention < 0.6 ? "high" : retention < 0.75 ? "medium" : "low") as RiskLevel,
+    summary: `Net retained revenue is ${formatCurrency(m.netRetainedRevenue)} of ${formatCurrency(
+      m.totalSales,
+    )} gross (${formatPercent(retention)} retained). The top return-loss SKU is ${losses[0]?.name ?? "—"}.`,
+    topRisks: [
+      `Return-loss concentration in ${losses[0]?.name ?? "top SKUs"}`,
+      `${m.customersFlagged} customers flagged for pre-refund review`,
+      `Estimated ${formatCurrency(m.fraudExposure)} fraud/abuse exposure`,
+    ],
+    decisions: [
+      "Fix the top 3 return-loss product pages",
+      "Gate instant refunds for flagged customers",
+      "Clear the open-box recovery backlog within SLA",
+    ],
+  };
+}
+
+function cfoReportContext(data: ReturnIQDataset): Ctx {
+  const m = computePortfolioMetrics(data);
+  return {
+    title: "Weekly CFO Return-Loss Report",
+    riskLevel: "medium" as RiskLevel,
+    summary: `Gross ${formatCurrency(m.totalSales)} → net retained ${formatCurrency(
+      m.netRetainedRevenue,
+    )}. Refunds ${formatCurrency(m.refundsIssued)} are the largest single leak; resale recovery ${formatCurrency(
+      m.recoveredResaleValue,
+    )} partly offsets it.`,
+    topRisks: ["Refund leakage", "Return-handling cost", "Fraud/abuse exposure"],
+    decisions: ["Prioritize top return-loss SKUs", "Gate high-risk instant refunds", "Accelerate recovery within SLA"],
+  };
+}
+
+function customerProfitabilityContext(data: ReturnIQDataset): Ctx {
+  const m = computePortfolioMetrics(data);
+  const s = summarizeCustomerBase(data.customers, { averageMargin: m.grossMargin });
+  return {
+    riskLevel: (s.negativeContributionCount > s.summaries.length * 0.3 ? "high" : "medium") as RiskLevel,
+    confidence: 0.68,
+    summary: `Total return-adjusted contribution is ${formatCurrency(s.totalContribution)} across ${
+      data.customers.length
+    } customers. ${s.buckets.champion.length} champions drive outsized value; ${s.negativeContributionCount} accounts are net-negative after returns, support, and chargebacks.`,
+    drivers: [
+      `${s.buckets.champion.length} champion customers`,
+      `${s.buckets.drain.length} margin-drain customers`,
+      `${s.flaggedCount} flagged for review`,
+    ],
+    actions: [
+      "Offer instant refunds and premium service to champions",
+      "Apply exchange-first and inspection-first workflows to margin-drain accounts",
+    ],
+    risksIfIgnored: ["Subsidizing unprofitable accounts", "Rising refund-abuse exposure"],
+  };
+}
+
+function warehouseQueueContext(data: ReturnIQDataset): Ctx {
+  const sla = data.company.warehouseSLADays;
+  const aging = data.inventoryRecoveries.filter((r) => r.timeToRecoveryDays > sla);
+  const atRisk = aging.reduce((a, r) => a + r.expectedRecoveryValue, 0);
+  const queue = buildRecoveryQueue(data, 5);
+  return {
+    riskLevel: (aging.length > 5 ? "high" : "medium") as RiskLevel,
+    confidence: 0.7,
+    summary: `${data.inventoryRecoveries.length} items in the reverse-logistics queue; ${aging.length} exceed the ${sla}-day SLA, putting ~${formatCurrency(
+      atRisk,
+    )} of recovery value at risk from delay.`,
+    drivers: queue.map((q) => `${q.productName}: ${humanize(q.route)} · ${formatCompactCurrency(q.expectedRecovery)}`),
+    actions: ["Escalate high-value aging items for immediate inspection", "Batch-route clearly-graded items to clear the queue"],
+    risksIfIgnored: ["Recovery value decays with time in queue", "SLA breaches compound warehouse backlog"],
+  };
+}
+
+/**
+ * Build deterministic ground-truth context for a task. Entity-specific tasks
+ * accept a `selection` the page already computed from the engine.
+ */
+export function buildContextForTask(task: AITask, data: ReturnIQDataset, selection: Ctx = {}): Ctx {
+  switch (task) {
+    case "return_command_briefing":
+    case "executive_report_summary":
+      return { ...portfolioBriefingContext(data), ...selection };
+    case "weekly_cfo_return_report":
+      return { ...cfoReportContext(data), ...selection };
+    case "customer_profitability_summary":
+      return { ...customerProfitabilityContext(data), ...selection };
+    case "warehouse_queue_summary":
+      return { ...warehouseQueueContext(data), ...selection };
+    // Entity-specific: the page passes its deterministic result via `selection`.
+    default:
+      return { ...selection };
+  }
+}
+
+/** Server-runnable: build context then run the provider (live or mock). */
+export async function runAction(task: AITask, data: ReturnIQDataset, selection: Ctx = {}): Promise<AITaskResult> {
+  return runAITask(task, buildContextForTask(task, data, selection));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Dashboard command briefing (synchronous, deterministic)                    */
+/* -------------------------------------------------------------------------- */
 
 export interface BriefingResult {
   payload: BriefingPayload;
@@ -22,97 +138,15 @@ export interface BriefingResult {
   notice?: string;
 }
 
-/**
- * Dashboard command briefing. In demo mode this is fully deterministic and
- * always matches the charts. (No network; safe in server components.)
- */
 export function getCommandBriefing(data: ReturnIQDataset): BriefingResult {
   const usingRealAi =
-    (process.env.AI_PROVIDER ?? "mock").toLowerCase() !== "mock" &&
+    (process.env.AI_PROVIDER ?? "").toLowerCase() !== "mock" &&
     (!!process.env.ANTHROPIC_API_KEY || !!process.env.OPENAI_API_KEY);
-
   return {
-    payload: mockBriefing(data),
+    payload: briefingSchema.parse(mockBriefing(data)),
     usedFallback: !usingRealAi,
     notice: usingRealAi ? undefined : MOCK_UNAVAILABLE_NOTICE,
   };
 }
 
-/** Explain a return request's fraud posture. */
-export async function explainFraudRisk(
-  data: ReturnIQDataset,
-  ret: ReturnRequest,
-): Promise<AIResult> {
-  const customer = data.customers.find((c) => c.id === ret.customerId);
-  const fraud = scoreFraudRisk({
-    serialReturnBehavior: (customer?.returnRate ?? 0) > 0.45,
-    refundAmount: ret.requestedRefundAmount,
-    emptyBoxClaim: ret.reasonCategory === "empty_box",
-    itemNotReceivedClaim: ret.reasonCategory === "not_received",
-    wardrobingPattern: ret.reasonCategory === "wardrobing",
-    returnTimingNearDeadline: ret.returnWindowStatus === "near_deadline",
-    refundBeforeInspectionRequested: !ret.inspectionRequired && ret.requestedRefundAmount > 150,
-    chargebackHistoryCount: customer?.totalChargebacks ?? 0,
-    multipleAccountSimilarity: false,
-    returnToPurchaseRatio: customer?.returnRate ?? 0,
-    repeatDamagedItemClaims: ret.reasonCategory === "damage" ? 1 : 0,
-    deliveryProofMismatch: ret.reasonCategory === "not_received",
-  });
-
-  return getRecommendation("fraud_risk", {
-    riskLevel: fraud.riskLevel,
-    score: fraud.score,
-    topDrivers: fraud.topDrivers,
-    recommendedAction: fraud.recommendedAction,
-    explanation: fraud.explanation,
-  });
-}
-
-/** Draft a chargeback representment posture. */
-export async function explainChargebackDefense(cb: Chargeback): Promise<AIResult> {
-  const defense = scoreChargebackDefense(cb);
-  return getRecommendation("chargeback_defense", {
-    riskLevel: defense.riskLevel,
-    winProbability: defense.winProbability,
-    topDrivers: defense.topDrivers,
-    recommendedAction: defense.recommendedAction,
-    explanation: defense.explanation,
-  });
-}
-
-/** Explain product-page issues driving avoidable returns. */
-export async function explainProductInsight(
-  data: ReturnIQDataset,
-  product: Product,
-): Promise<AIResult> {
-  const rets = data.returnRequests.filter((r) => r.productId === product.id);
-  const reviews = data.reviews.filter((r) => r.productId === product.id);
-  const total = Math.max(1, rets.length);
-  const reviewTotal = Math.max(1, reviews.length);
-
-  const issue = scoreProductPageIssue({
-    returnReasonClusterFrequency:
-      Math.max(
-        ...["sizing", "color", "quality", "not_as_described"].map(
-          (cat) => rets.filter((r) => r.reasonCategory === cat).length,
-        ),
-      ) / total,
-    reviewSentimentNegativeRate: reviews.filter((r) => r.sentiment === "negative").length / reviewTotal,
-    sizingComplaintRate: reviews.filter((r) => r.mentionsSizing).length / reviewTotal,
-    colorMismatchRate: reviews.filter((r) => r.mentionsColor).length / reviewTotal,
-    descriptionMismatchRate: reviews.filter((r) => r.mentionsDescriptionMismatch).length / reviewTotal,
-    qualityComplaintRate: reviews.filter((r) => r.mentionsQuality).length / reviewTotal,
-    imageAccuracyScore: product.imageAccuracyScore,
-    missingDimensions: product.descriptionQualityScore < 60,
-    missingCompatibility: product.category === "Electronics" && product.descriptionQualityScore < 65,
-    weakSizeGuide: !product.sizeGuideAvailable && product.sizeComplexity !== "none",
-  });
-
-  return getRecommendation("product_insight", {
-    riskLevel: issue.riskLevel,
-    score: issue.score,
-    topDrivers: issue.topDrivers,
-    recommendedAction: issue.recommendedAction,
-    explanation: issue.explanation,
-  });
-}
+void DISCLAIMERS;

@@ -28,6 +28,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { DisclaimerBox } from "@/components/ui/states";
+import { AIInsightPanel } from "@/components/ai/AIInsightPanel";
+import { buildContextForTask } from "@/lib/ai/actions";
 import { useDataset } from "@/lib/data/store";
 import { automations, type AutomationOutput } from "@/lib/automation/runners";
 import { downloadJson, copyToClipboard } from "@/lib/utils/download";
@@ -169,6 +171,14 @@ export default function AutomationPage() {
             </Card>
           );
         })}
+      </div>
+
+      <div className="mt-6">
+        <AIInsightPanel
+          task="return_command_briefing"
+          title="AI Automation Briefing"
+          context={buildContextForTask("return_command_briefing", data)}
+        />
       </div>
 
       <DisclaimerBox className="mt-6">

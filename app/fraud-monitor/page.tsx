@@ -19,6 +19,7 @@ import {
   type ChecklistItem,
 } from "@/components/ai/EvidenceChecklist";
 import { EditableDraftBox } from "@/components/ai/EditableDraftBox";
+import { Disclaimer } from "@/components/ui/Disclaimer";
 import { useDataset } from "@/lib/data/store";
 import { scoreFraudRisk } from "@/lib/finance/riskScoring";
 import { computePortfolioMetrics } from "@/lib/finance/portfolio";
@@ -385,6 +386,8 @@ export default function FraudMonitorPage() {
           )}
         </div>
       </div>
+
+      <Disclaimer kind="fraud" className="mt-6" />
     </AppShell>
   );
 }

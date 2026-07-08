@@ -10,7 +10,10 @@ import {
   calculateCustomerContribution,
   calculateReturnRate,
   calculateChargebackExposure,
+  calculateCustomerProfitabilityScore,
 } from "@/lib/finance/calculations";
+import { summarizeCustomerProfitability } from "@/lib/finance/customerProfitability";
+import type { Customer } from "@/lib/types";
 
 describe("gross margin", () => {
   it("computes (price - cost) / price", () => {
@@ -118,5 +121,55 @@ describe("rates & exposure", () => {
   });
   it("chargeback exposure scales by loss probability", () => {
     expect(calculateChargebackExposure({ amount: 200, lossProbability: 0.25 }).value).toBeCloseTo(50, 4);
+  });
+});
+
+describe("customer profitability", () => {
+  it("profitability score stays within [0,100] and penalizes returns/chargebacks", () => {
+    const clean = calculateCustomerProfitabilityScore({
+      contribution: 500,
+      totalRevenue: 1000,
+      returnRate: 0.05,
+      chargebackCount: 0,
+    }).value;
+    const risky = calculateCustomerProfitabilityScore({
+      contribution: 500,
+      totalRevenue: 1000,
+      returnRate: 0.6,
+      chargebackCount: 2,
+    }).value;
+    expect(clean).toBeGreaterThanOrEqual(0);
+    expect(clean).toBeLessThanOrEqual(100);
+    expect(risky).toBeLessThan(clean);
+  });
+
+  it("summarizes a customer into a quadrant with a headline", () => {
+    const customer: Customer = {
+      id: "c1",
+      companyId: "co",
+      name: "Test",
+      email: "t@example.com",
+      segment: "serial_returner",
+      accountAgeDays: 200,
+      totalOrders: 10,
+      totalRevenue: 2000,
+      totalReturns: 7,
+      totalRefunds: 1200,
+      totalChargebacks: 1,
+      supportTicketCount: 4,
+      averageOrderValue: 200,
+      returnRate: 0.7,
+      customerLifetimeValue: 2600,
+      loyaltyTier: "bronze",
+      riskScore: 82,
+      profitabilityScore: 20,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    const s = summarizeCustomerProfitability(customer, { averageMargin: 0.45 });
+    expect(["champion", "growth", "watch", "drain"]).toContain(s.quadrant);
+    expect(s.quadrant).toBe("drain"); // high risk + low profit
+    expect(s.flaggedForReview).toBe(true);
+    expect(s.headline.length).toBeGreaterThan(0);
   });
 });

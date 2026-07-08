@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Tabs } from "@/components/ui/tabs";
 import { CustomerProfitabilityMatrix } from "@/components/charts/CustomerProfitabilityMatrix";
 import { CustomerProfitabilityTable } from "@/components/finance/CustomerProfitabilityTable";
+import { AIInsightPanel } from "@/components/ai/AIInsightPanel";
+import { buildContextForTask } from "@/lib/ai/actions";
 import { useDataset } from "@/lib/data/store";
 import { computePortfolioMetrics } from "@/lib/finance/portfolio";
 import {
@@ -181,6 +183,14 @@ export default function CustomerProfitabilityPage() {
           onValueChange={(v) => setFilter(v as FilterKey)}
         />
         <CustomerProfitabilityTable summaries={filtered} riskByCustomer={riskByCustomer} />
+      </div>
+
+      <div className="mt-6">
+        <AIInsightPanel
+          task="customer_profitability_summary"
+          title="AI Customer Profitability Summary"
+          context={buildContextForTask("customer_profitability_summary", data)}
+        />
       </div>
     </AppShell>
   );
